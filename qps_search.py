@@ -5,6 +5,7 @@ Supports both BLIS (fast and accurate) and Vidur (ML-based) simulators.
 Use --simulator argument to switch between them.
 """
 import argparse
+import math
 import sys
 import yaml
 import numpy as np
@@ -70,7 +71,9 @@ def violates_slo(metrics: Optional[Dict], slos: list) -> tuple:
         threshold = slo['threshold_ms']
         value = metrics.get(metric, float('inf'))
 
-        if value > threshold:
+        if value is None or not math.isfinite(value):
+            violated_slos.append(f"{metric} (missing or non-finite measurement)")
+        elif value > threshold:
             violated_slos.append(f"{metric} ({value:.2f}ms > {threshold}ms)")
 
     return len(violated_slos) > 0, violated_slos
@@ -170,6 +173,9 @@ def find_max_qps(
             # Print all SLO metrics
             for slo in slos:
                 metric_value = metrics.get(slo['metric'], float('inf'))
+                if metric_value is None or not math.isfinite(metric_value):
+                    print(f"  ❌ {slo['metric']}: missing or non-finite measurement")
+                    continue
                 status = "❌" if metric_value > slo['threshold_ms'] else "✅"
                 print(f"  {status} {slo['metric']}: {metric_value:.2f} ms (SLO: {slo['threshold_ms']} ms)")
 
